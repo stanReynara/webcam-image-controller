@@ -1,0 +1,69 @@
+# =========================================
+# Global settings
+# =========================================
+*.log
+*.pid
+*.bak
+*.tmp
+*.temp
+*.seed
+*.swp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+coverage/
+.cache/
+*.sqlite3
+*.db
+
+# Local environment variables (root-level)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# =========================================
+# Frontend (Next.js / Node)
+# =========================================
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/dist/
+frontend/build/
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/pnpm-debug.log*
+
+# Frontend environment
+frontend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+
+# =========================================
+# Backend (Python / Flask)
+# =========================================
+backend/__pycache__/
+backend/*.py[cod]
+backend/*.pyo
+backend/*.pyd
+backend/*.pyc
+backend/*.pdb
+backend/*.egg-info/
+backend/*.egg
+backend/*.log
+backend/.venv/
+backend/.env
+backend/.env.flask
+backend/.env.py
+
+# =========================================
+# Docker
+# =========================================
+docker-compose.override.yml
+*.tar
+*.img*
