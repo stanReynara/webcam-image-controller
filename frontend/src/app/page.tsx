@@ -1,48 +1,46 @@
+// app/image/page.tsx
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Camera, StopCircle } from "lucide-react";
 import ImageCard from "@/components/ImageCard";
-import { Camera } from "lucide-react";
-import { toast, Toaster } from "sonner";
+import MoodImage from "@/components/moods/MoodImage";
 
-export default function Home() {
-  const videoRef = useRef<HTMLVideoElement>(null);
+interface MoodResponse {
+  mood: string;
+  confidence?: number;
+  all_emotions?: Record<string, number>;
+}
+
+const ImagePage: React.FC = () => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [mood, setMood] = useState<string | null>(null);
+  const [confidence, setConfidence] = useState<number>(0);
 
   const startWebcam = async () => {
-    if (isStreaming) return;
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      console.log("Stream obtained:", stream);
-
       if (videoRef.current) {
-        console.log("Video ref exists, assigning stream...");
         videoRef.current.srcObject = stream;
-        videoRef.current.onloadedmetadata = () => {
-          videoRef.current?.play();
-          setIsStreaming(true);
-          console.log("Video playing");
-        };
-      } else {
-        console.warn("videoRef is null");
       }
+      setIsStreaming(true);
     } catch (err) {
-      console.error("Webcam access denied:", err);
-      toast.error("Could not access webcam. Please allow permission.", {
-        duration: 4000,
-        action: {
-          label: "Retry",
-          onClick: startWebcam,
-        },
-      });
+      console.error("Error starting webcam:", err);
     }
   };
 
-  const sendFrameToBackend = async () => {
+  const stopWebcam = () => {
+    if (videoRef.current?.srcObject) {
+      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
+      tracks.forEach((track) => track.stop());
+    }
+    setIsStreaming(false);
+  };
+
+  const sendFrameToBackend = async (): Promise<void> => {
     if (!videoRef.current) return;
 
-    // Create a canvas to grab the current frame
     const canvas = document.createElement("canvas");
     canvas.width = videoRef.current.videoWidth;
     canvas.height = videoRef.current.videoHeight;
@@ -51,20 +49,23 @@ export default function Home() {
 
     ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
 
-    // Convert canvas to blob
     canvas.toBlob(async (blob) => {
       if (!blob) return;
-
       const formData = new FormData();
       formData.append("frame", blob, "frame.png");
 
       try {
-        const res = await fetch("http://127.0.0.1:5000/predict_mood", {
+        const res = await fetch("http://172.25.188.110:5000/predict_mood", {
           method: "POST",
           body: formData,
         });
-        const data = await res.json();
+        const data: MoodResponse = await res.json();
+
         console.log("Mood detected:", data);
+        if (data.mood) {
+          setMood(data.mood);
+          setConfidence(data.confidence ?? 0);
+        }
       } catch (err) {
         console.error("Error sending frame:", err);
       }
@@ -72,24 +73,19 @@ export default function Home() {
   };
 
   useEffect(() => {
-    if (!isStreaming) return; // only start when streaming
-
-    // setInterval returns a number in the browser
-    const interval = setInterval(sendFrameToBackend, 500); // send frame every 500ms
-
-    // cleanup on unmount or when isStreaming changes
+    if (!isStreaming) return;
+    const interval = setInterval(() => {
+      sendFrameToBackend();
+    }, 1000);
     return () => clearInterval(interval);
-  }, [isStreaming]); // re-run effect when isStreaming changes
+  }, [isStreaming]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen w-full p-6">
-      <Toaster position="top-right" richColors />
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl">
-        {/* Webcam Preview Card */}
-        <ImageCard title="Webcam Preview">
-          <div className="border-2 border-dotted border-gray-400 rounded-xl flex items-center justify-center h-64 w-full relative">
-            {/* Video element always rendered */}
+    <div className="flex flex-col lg:flex-row gap-6">
+      {/* Webcam Preview */}
+      <ImageCard title="Webcam Preview">
+        <div className="flex flex-col items-center w-full">
+          <div className="border-2 border-dotted border-gray-400 rounded-xl flex flex-col items-center justify-center h-72 w-full relative p-2">
             <video
               ref={videoRef}
               className="h-full w-full rounded-xl object-cover"
@@ -99,10 +95,9 @@ export default function Home() {
               style={{ display: isStreaming ? "block" : "none" }}
             />
 
-            {/* Overlay button / icon when not streaming */}
             {!isStreaming && (
               <div
-                className="absolute flex flex-col items-center justify-center cursor-pointer"
+                className="absolute inset-0 flex flex-col items-center justify-center cursor-pointer"
                 onClick={startWebcam}
               >
                 <Camera className="w-16 h-16 text-gray-500" />
@@ -110,13 +105,35 @@ export default function Home() {
               </div>
             )}
           </div>
-        </ImageCard>
 
-        {/* Result Card */}
-        <ImageCard title="Result">
-          <p>This is the second ImageCard content.</p>
-        </ImageCard>
-      </div>
+          <div className="flex justify-center gap-3 mt-3">
+            {!isStreaming ? (
+              <button
+                onClick={startWebcam}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+              >
+                <Camera className="w-5 h-5" />
+                Start
+              </button>
+            ) : (
+              <button
+                onClick={stopWebcam}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+              >
+                <StopCircle className="w-5 h-5" />
+                Stop
+              </button>
+            )}
+          </div>
+        </div>
+      </ImageCard>
+
+      {/* Mood Result Card */}
+      <ImageCard title="Result">
+        <MoodImage mood={mood} confidence={confidence} />
+      </ImageCard>
     </div>
   );
-}
+};
+
+export default ImagePage;
